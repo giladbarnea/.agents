@@ -1,7 +1,7 @@
 ---
 name: cleanup
 description: "Close out work: leave no loose system-resource ends and reclaim disk space. Work means any footprint on this machine's resources: more than negligible file-system changes, spun-up processes, and so on. Load and apply after you are done with a task of any size. Apply after milestones in larger tasks. Also load when the user wants system resources back, or when declining system resources affect your work."
-last_updated: 2026-11-23
+last_updated: 2026-11-29
 ---
 # Cleanup
 
@@ -16,8 +16,12 @@ Cleanup has three goals:
 
 1. **Git:** dirty current tree, worktrees in progress or abandoned, unpushed branches, stashes, the object store.
 2. **Live state:** processes, locks, terminal panes, agents and forks. Include live but idle ones: agent sessions and teammates, file watchers and indexers, browser instances, dev servers. Ask whether each is still needed and what it costs while idle.
-3. **Documents:** promote desk or temp content that deserves a more canonical home up the project's directory tree. Consolidate the work docs where meaningful, otherwise delete. Fix pointers to stale entries. Low-key package what you've written while work was in-progress to make historical investigations in the future easier. A cleaned-up desk should have a much lower total line count than before.
 3. **Documents:** Move desk content that deserves a more canonical home higher up the project's directory tree. Consolidate meaningful information in work docs; otherwise, delete them. Fix pointers to stale entries. Delete throwaway or one-off content and files you've written. Organize what you've written during the work to make future historical investigations easier. A cleaned-up desk should have a much lower total line count than before.
+   Pack completed desks, more aggressively the older they are:
+   1. **Delete** every file that only served the work while it ran.
+   2. **Repack** what remains into one cohesive account of what happened, for a future reader of that scope. No scattered, overlapping or irrelevant detail.
+
+   Keep each fact once, where that reader looks for it. Keep the decisions, their reasons and the proof they rest on in full, and shrink finished steps to their outcome.
 4. **Build outputs and caches:** compiled artifacts, packaged builds, and the caches of compilers, bundlers and engines.
 5. **Containers and VMs:** containers, images, volumes, and the VM running them.
 6. **Temporary areas:** temp folders, including `/tmp`, `/var/`* and `$TMPDIR`, scratchpads, run folders.
