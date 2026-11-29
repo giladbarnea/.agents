@@ -65,7 +65,6 @@ The remotes-automation Lead supervised a tree of agents for many days and dozens
 2. Saved settings are not effective settings. Check the model and thinking level that a resumed agent actually runs.
 3. Installed, global, and local copies of a tool can differ. Read the copy that actually runs.
 4. When a credential expires, surface it to your delegator. The [topmost agent](TOPMOST.md) asks Gilad for the action. Independently, try to find a sensible alternative way to keep work going. Don’t get yourself retry-blocked or put on cooldown. If you cannot keep working, clearly tell your delegator that you’re blocked and wait for them to unblock you.
-5. Keep clock reminders as plain timestamps in batches of a few hours. The last one says to rearm. They are clock glances, not quota polls or progress reports.
 
 ## 8. Report the truth, including the partial truth
 
