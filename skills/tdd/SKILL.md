@@ -58,7 +58,7 @@ Bulk tests assume behavior before you understand the code and commit you to an u
 
 For TDD, work through one behavior at a time:
 
-1. **Red:** Write one test at an agreed public boundary. Run it and verify that it fails for the intended reason.
+1. **Red:** Write one test at an agreed public boundary. Run it and verify that it fails for the intended reason. When the work fixes an observed bug, fail-then-pass is reproduce-then-fix: the failing test reproduces the user's own failure, not a stand-in for it (Gilad, November 29).
 2. **Green:** Write only enough implementation to pass that test. Run the test again.
 3. **Refactor:** Only after the tests pass, improve the code within the current scope. Keep behavior unchanged and rerun the tests.
 4. Repeat with the next behavior, using what the previous cycle taught you.
