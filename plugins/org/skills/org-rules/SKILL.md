@@ -33,7 +33,7 @@ The roles:
 5. **Workers** report to their Owner. They work as teams, not as herdr panes, unless a technical reason forces a pane. Each Worker gets a subdesk inside the effort's desk.
 6. **Leads of other projects** are siblings of the Lead.
 
-The Lead starts each Owner in a herdr tab in the project workspace. Owners have no limits on tools or extensions. How an Owner delegates is the Owner's business.
+The Lead starts each Owner. Owners have no limits on tools or extensions. How an Owner delegates is the Owner's business.
 
 [LEAD-EXPERIENCE.md](LEAD-EXPERIENCE.md) collects field lessons from a Lead that ran a fleet of agents for days. Read it when you become a Lead.
 
