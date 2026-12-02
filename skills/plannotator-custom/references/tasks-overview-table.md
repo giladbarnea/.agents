@@ -15,3 +15,4 @@ Always use the full Tailscale link for each item so clicking it scrolls directly
 - **Effort:** How much work it takes me to respond, on a scale of 1–4. Base this on how much context I need to absorb or reload and whether the item is likely to take one pass or several rounds.
   - **1:** I can glance at it and approve or reject it, or run a single command.
   - **4:** I need to dig into something like a moderately complex design, reload a lot of context I’ve probably partly forgotten, and likely go through several rounds of comments, revisions, and tweaks before I can sign off.
+  - Calibration: confirming an agent’s summary of an hour-long meeting is a **2**, not a 1. I must recall the conversation and compare, in my head, what the agent understood with what I remember. With a larger information space and a similar task, it would be a 3.

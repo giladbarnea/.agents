@@ -26,7 +26,7 @@ herdr-tree records who leads each project, who owns what, and where each session
 
 ## Reading the org
 
-1. `herdr-tree org coordinator list`, `herdr-tree org leader list` and `herdr-tree org owner list` print JSON: project, harness, full session ID, label, pane address, workspace and status. Closed Coordinators, Leads and Owners are listed too, with no pane address. Each row also has `declared_at` and `declared_by`: `gilad`, or the declaring agent's harness and session ID (null before Nov 10 2026). Each Owner row also names its `lead` (`harness` and `session_id`), or null when unresolved.
+1. `herdr-tree org coordinator list`, `herdr-tree org leader list` and `herdr-tree org owner list` print JSON: project, harness, full session ID, label, pane address, workspace and status. Closed Coordinators, Leads and Owners are listed too, with no pane address. Each row also has `declared_at` and `declared_by`: `gilad`, or the declaring agent's harness and session ID (null before Nov 10 2026). Each Owner row also names its `lead` (`harness` and `session_id`), or null when unresolved. `herdr-tree org list` puts those same rows in one JSON array, ordered by project name, then Coordinator, Lead and Owner, then each role list's existing order. Filter with `jq`.
 2. `herdr-tree session list` prints every open session: pane, harness, session ID, role, suggested role, project, status, tags and annotation. Closed sessions are not listed.
 3. `herdr-tree history [--pane <pane> | --session <id>]` prints role and project changes: what changed, when, and by whom. Automatic unreachable clears name their native event or Pi switch in `reason` and use `by: "herdr-tree"`.
 4. `herdr-tree project list` prints the known projects.
