@@ -4,9 +4,9 @@ Show me a table of all the cards/decisions/actions I need to take. Include only 
 
 When I complete a task row of the table, show me the updated table with that row removed. If one or more tasks are now unblocked as a result of that completion, and are not blocked by anything else, show me those tasks in the updated table as well. The updated table becomes the latest table. (if this was code and not prose instructions, this line would just be a recursive call to the "Show me" line above.)
 
-Always reference the full Tailscale link for each Inbox item so clicking it scrolls directly to that item.
+Link each row to its Inbox item using the [Inbox linking rule](../SKILL.md#inbox-system-instructions).
 
-Note the Tailscale link to the message that has the actual table, and shortly include it at the end of subsequent messages, like a footer. (just `[Latest tasks table](<Tailscale link>)`).
+Save the direct link to the message containing the latest table. End subsequent messages with `[Latest tasks table](<message URL>)`.
 
 **Table columns**
 

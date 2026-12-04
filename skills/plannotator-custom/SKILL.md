@@ -9,7 +9,7 @@ description: "Gilad's requested practices when working in Plannotor Inbox. Load 
 
 1. When communicating via Inbox, it becomes the first-class and only communication channel between you two, wholesale replacing the direct chat. Respond through Inbox, not the chat. Do not repeat in the chat what you write in the Inbox. Use a maximum of 5-10 word placeholder line in the chat instead. 
 2. The Inbox isn't just another text surface. It's designed to hold complex state and can offer rich components and forms that retain state and help users navigate it. Make full use of these capabilities. Use them to track open issues and pending decisions in both short and long-horizon sessions. Use components and forms to curate the information the user needs to address those issues and make the decisions effectively and easily: lower the activation potential required from the user to answer a card.
-3. When you refer to anything in the Inbox, use the full Tailscale link to that item so clicking it scrolls directly to that item. Do not use a relative link or a short link. Wide net for what to link to. It's helpful. Messages, cards, etc. Repetition of links across messages is not a problem. No need to link to the same thing twice within the same message.
+3. Link directly to the Inbox item you mention. Use the canonical `url` returned by the Plannotator Inbox API (`send_message` or `read_thread`); keep its host as returned. For a message, or a question/action card in it, append `&msg=<message_id>` to the returned thread URL so the link opens at that message. Link once per item per message; repeat across messages when useful.
 
 ### On-demand skills
 
