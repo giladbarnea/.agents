@@ -11,3 +11,4 @@
 - `--as "<name>"` marks this message as the new target for that link, for example a refreshed tasks table. The message's own footer leaves that name out, and the script then saves this message's link under it.
 - It sends as the agent session this shell names, so the person's reply reaches you.
 - `-h` prints the usage.
+- After the links, the footer carries the output of each executable in `scripts/inject.d/`, run at every send, in name order. Today: `10-context.sh` prints the sending Pi session's context use, such as `Context 57%`. An injector that prints nothing is skipped. One that fails shows `⚠ <name> failed`. Agents don't call these; they run implicitly.

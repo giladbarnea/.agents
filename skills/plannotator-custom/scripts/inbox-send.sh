@@ -9,7 +9,8 @@ Usage: <json> | inbox-send.sh --footer <footer.json> [--as <name>]
 
 Reads one JSON object on stdin (the send_message tool's arguments) and sends it through
 `plannotator inbox call send_message`, as this shell's agent session.
-Appends the footer's links after a rule, joined with " • ".
+Appends a footer after a rule, joined with " • ": the footer file's links, then
+the output of each executable in scripts/inject.d/, run at send time.
 
   --footer <file>  JSON object of name -> link. Keep one file per thread.
                    Created as {} when missing. Edit it by hand freely.
@@ -35,12 +36,30 @@ done
 
 [ -f "$footer" ] || printf '{}\n' > "$footer"
 
-links="$(jq -r --arg skip "$as" \
-  'to_entries | map(select(.key != $skip) | "[\(.key)](\(.value))") | join(" • ")' \
-  "$footer")"
+items=()
+while IFS= read -r link; do
+  items+=("$link")
+done < <(jq -r --arg skip "$as" \
+  'to_entries[] | select(.key != $skip) | "[\(.key)](\(.value))"' "$footer")
 
-result="$(jq --arg links "$links" \
-  'if $links == "" then . else .body += "\n\n---\n\n" + $links end' \
+inject_dir="$(cd "$(dirname "$0")" && pwd)/inject.d"
+for injector in "$inject_dir"/*; do
+  [ -x "$injector" ] || continue
+  if output="$("$injector")"; then
+    [ -n "$output" ] && items+=("$output")
+  else
+    echo "inbox-send: $injector failed" >&2
+    items+=("⚠ $(basename "$injector") failed")
+  fi
+done
+
+footer_line=""
+for item in "${items[@]+"${items[@]}"}"; do
+  footer_line="${footer_line:+$footer_line • }$item"
+done
+
+result="$(jq --arg footer_line "$footer_line" \
+  'if $footer_line == "" then . else .body += "\n\n---\n\n" + $footer_line end' \
   | plannotator inbox call send_message -)"
 printf '%s\n' "$result"
 
