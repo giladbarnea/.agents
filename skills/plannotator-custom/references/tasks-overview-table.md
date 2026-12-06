@@ -6,7 +6,7 @@ When I complete a task row of the table, show me the updated table with that row
 
 Link each row to its Inbox item using the [Inbox linking rule](../SKILL.md#inbox-system-instructions).
 
-Save the direct link to the message containing the latest table. End subsequent messages with `[Latest tasks table](<message URL>)`.
+Save the direct link to the message containing the latest table. End subsequent messages with `[Latest tasks table](<message URL>)`. [`scripts/inbox-send.sh`](./inbox-send.md) does both: send each table with `--as "Latest tasks table"`, and every later message through it gets the link.
 
 **Table columns**
 
