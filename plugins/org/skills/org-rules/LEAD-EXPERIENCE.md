@@ -109,9 +109,8 @@ Gilad
 3. **Finished work can wait without blocking new work.** At night, candidates were built, reviewed, and held privately with the exact tree recorded. In the morning they were published in the right order, each verified against its recorded tree. Work that depends on an unpublished parent records that dependency and waits for it.
 4. **[Human answers travel unchanged to the same owner.](#4-preserve-identity-and-history)** A question to Gilad records which session asked it. His answer goes back through the controller, word for word, to that session.
 5. **[Questions to Gilad do not stop the fleet.](TOPMOST.md#how-you-work)** A blocked item waits in the Inbox, and the main fixer moves the fleet to independent work. Only a true external dependency, such as an expired login, pauses everything.
-6. **[The Lead watches the clock, not the agents.](#7-verify-the-harness-not-just-the-agents)** Timestamp reminders every 30 minutes, armed in batches, give the Lead a moment to check health and quota. Between them, agents report milestones and blockers themselves. Nobody polls in a loop.
-7. **[Quota is steered both ways from live readings.](#5-spend-quota-as-a-two-way-control)** When one provider ran out, the fleet moved work to the other provider and kept going.
-8. **[Rules live in one place.](TOPMOST.md#when-gilad-needs-to-act-or-has-answered)** When Gilad changed a rule, the Lead updated that document before the next unit of work, and told the controller where to read it.
+6. **[Quota is steered both ways from live readings.](#5-spend-quota-as-a-two-way-control)** When one provider ran out, the fleet moved work to the other provider and kept going.
+7. **[Rules live in one place.](TOPMOST.md#when-gilad-needs-to-act-or-has-answered)** When Gilad changed a rule, the Lead updated that document before the next unit of work, and told the controller where to read it.
 
 ### What it survived
 
