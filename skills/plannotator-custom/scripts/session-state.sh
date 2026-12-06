@@ -5,7 +5,7 @@ set -euo pipefail
 
 [ -n "${PI_SESSION_ID:-}" ] || exit 0
 
-session_file="$(fd -a --max-results 1 "_${PI_SESSION_ID}.jsonl" ~/.pi/agent/sessions)"
+session_file="$(fd -a -t f -g "*_${PI_SESSION_ID}.jsonl" ~/.pi/agent/sessions)"
 read -r provider model thinking tokens < <(
   tail -n 2000 "$session_file" \
     | jq -r 'select(.type == "message" and .message.role == "assistant" and .message.usage)
