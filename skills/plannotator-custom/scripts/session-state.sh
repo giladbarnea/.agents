@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
-# Print this Pi session's context use as "Context N%", from its last model response.
-# Prints nothing outside a Pi session.
+# Print this Pi session's model, thinking level and context use, such as "opus-2 high · Context 57%".
+# Reads the session's last model response. Prints nothing outside a Pi session.
 set -euo pipefail
 
 [ -n "${PI_SESSION_ID:-}" ] || exit 0
 
 session_file="$(fd -a --max-results 1 "_${PI_SESSION_ID}.jsonl" ~/.pi/agent/sessions)"
-read -r provider model tokens < <(
+read -r provider model thinking tokens < <(
   tail -n 2000 "$session_file" \
     | jq -r 'select(.type == "message" and .message.role == "assistant" and .message.usage)
-             | "\(.message.provider) \(.message.model) \(.message.usage.totalTokens)"' \
+             | "\(.message.provider) \(.message.model) \(.message.thinkingLevel // "off") \(.message.usage.totalTokens)"' \
     | tail -n 1
 )
 
@@ -27,4 +27,8 @@ case "$window" in
   *K) window_tokens=$(( ${window%K} * 1000 )) ;;
 esac
 
-echo "Context $(( tokens * 100 / window_tokens ))%"
+# claude-opus-5-5 -> opus, gpt-6.2-astra -> astra; a second account adds its number: opus-2.
+short_model="$(sed -E 's/^(claude|gpt)-//; s/^[0-9.]+-//; s/-[0-9].*$//' <<<"$model")"
+account="$(sed -nE 's/.*-([0-9]+)$/-\1/p' <<<"$provider")"
+
+echo "${short_model}${account} ${thinking} · Context $(( tokens * 100 / window_tokens ))%"

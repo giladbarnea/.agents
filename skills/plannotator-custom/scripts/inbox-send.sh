@@ -10,7 +10,7 @@ Usage: <json> | inbox-send.sh --footer <footer.json> [--as <name>]
 Reads one JSON object on stdin (the send_message tool's arguments) and sends it through
 `plannotator inbox call send_message`, as this shell's agent session.
 Appends a footer after a rule, joined with " • ": the footer file's links, then
-the output of context-percent.sh, run at send time.
+the output of session-state.sh, run at send time.
 
   --footer <file>  JSON object of name -> link. Keep one file per thread.
                    Created as {} when missing. Edit it by hand freely.
@@ -43,11 +43,11 @@ done < <(jq -r --arg skip "$as" \
   'to_entries[] | select(.key != $skip) | "[\(.key)](\(.value))"' "$footer")
 
 here="$(cd "$(dirname "$0")" && pwd)"
-if context="$("$here/context-percent.sh")"; then
+if context="$("$here/session-state.sh")"; then
   [ -n "$context" ] && items+=("$context")
 else
-  echo "inbox-send: context-percent.sh failed" >&2
-  items+=("⚠ context-percent.sh failed")
+  echo "inbox-send: session-state.sh failed" >&2
+  items+=("⚠ session-state.sh failed")
 fi
 
 footer_line=""
