@@ -10,7 +10,7 @@ Usage: <json> | inbox-send.sh --footer <footer.json> [--as <name>]
 Reads one JSON object on stdin (the send_message tool's arguments) and sends it through
 `plannotator inbox call send_message`, as this shell's agent session.
 Appends a footer after a rule, joined with " • ": the footer file's links, then
-the output of each executable in scripts/inject.d/, run at send time.
+the output of context-percent.sh, run at send time.
 
   --footer <file>  JSON object of name -> link. Keep one file per thread.
                    Created as {} when missing. Edit it by hand freely.
@@ -42,16 +42,13 @@ while IFS= read -r link; do
 done < <(jq -r --arg skip "$as" \
   'to_entries[] | select(.key != $skip) | "[\(.key)](\(.value))"' "$footer")
 
-inject_dir="$(cd "$(dirname "$0")" && pwd)/inject.d"
-for injector in "$inject_dir"/*; do
-  [ -x "$injector" ] || continue
-  if output="$("$injector")"; then
-    [ -n "$output" ] && items+=("$output")
-  else
-    echo "inbox-send: $injector failed" >&2
-    items+=("⚠ $(basename "$injector") failed")
-  fi
-done
+here="$(cd "$(dirname "$0")" && pwd)"
+if context="$("$here/context-percent.sh")"; then
+  [ -n "$context" ] && items+=("$context")
+else
+  echo "inbox-send: context-percent.sh failed" >&2
+  items+=("⚠ context-percent.sh failed")
+fi
 
 footer_line=""
 for item in "${items[@]+"${items[@]}"}"; do
