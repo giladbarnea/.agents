@@ -4,10 +4,10 @@ set -euo pipefail
 
 usage() {
   cat >&2 <<'EOF'
-Usage: inbox-send.sh --footer <footer.json> [--as <name>] < message.json
+Usage: <json> | inbox-send.sh --footer <footer.json> [--as <name>]
        inbox-send.sh -h | --help
 
-Sends message.json (the send_message tool's JSON object) through
+Reads one JSON object on stdin (the send_message tool's arguments) and sends it through
 `plannotator inbox call send_message`, as this shell's agent session.
 Appends the footer's links after a rule, joined with " • ".
 
