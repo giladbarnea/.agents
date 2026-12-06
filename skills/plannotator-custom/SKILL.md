@@ -19,6 +19,7 @@ Use a reference when appropriate.
 - [Tasks overview table](./references/tasks-overview-table.md)
 - [Organize work](./references/organize-work.md)
 - [Compose one doc from 2–3 variants](./references/compose-docs.md)
+- [Footer links on every Inbox message](./references/inbox-send.md)
 
 
 
