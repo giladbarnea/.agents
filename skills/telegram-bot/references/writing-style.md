@@ -17,6 +17,7 @@ Gilad liked the rich formatting in the phone trial. The problems were density, h
 
 Checked on Gilad's iPhone on 2026-12-07, in right-to-left Hebrew rich messages.
 
+- **Direction follows the text:** a message whose first letter (outside tags, links and entities) is Hebrew or Arabic is sent right-to-left on any bot. Start a Hebrew message with Hebrew, not an English word.
 - **Gaps:** a blank line between paragraphs shows no gap. For a visible gap, write `<br><br>` inside the paragraph: `First paragraph.<br><br>Second paragraph.`
 - **Use:** heading levels `#` to `######` (all distinct); a pull quote `<aside>text<cite>credit</cite></aside>`; footnotes `text[^1]` with `[^1]: note`; a `<footer>` block for small closing text; `<sup>` and `<sub>` (m², H₂O); a table `<caption>` with its credit in `<cite>`, with a space or separator before `<cite>`.
 - **Never** `==mark==`: white text on light yellow, unreadable (and a highlight).
