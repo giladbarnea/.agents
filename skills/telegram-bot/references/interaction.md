@@ -1,5 +1,5 @@
 ---
-last_updated: 2026-11-27T01-10
+last_updated: 2026-12-07T13-30
 sources: ~/dev/telegram-bot (README.md, docs/DESIGN.md, docs/LESSONS.md, src/), live use with Gilad on 2026-11-14 and 2026-11-15
 ---
 
@@ -72,6 +72,7 @@ relations: {answers: [other-id]}   # printed on the card only; no behavior
 - `recommended`: say which option you would pick and why. This is the single most useful line on a card.
 - `silent` sends without a notification sound. Use it for non-urgent cards.
 - `relations` (`blocked_by`, `supersedes`, `answers`) are text on the card only. Do not rely on them.
+- How a card looks: a single choice shows ○ and ◉ when picked; a multi extra shows ☐ and ☑. Picks are green, Send is blue. The hint lines under the body are separate paragraphs. The answered card lists each field's label, then its marked picks, one per line.
 - `revise` works only on an open card. It drops armed picks that no longer exist. A finished card's id may be reused; an open card's may not.
 - `wakeupAgent: false` on an option: Gilad's pick of it is committed and shown on the answered card, but left out of your batch. If nothing else on Send is for you, you are not woken. Must be a YAML boolean (`false`, not `"false"`); `ask` and `revise` refuse anything else. Use it for options whose answer needs no agent action. Such a card still turns `answered` in `status` with no batch: do not wait on it. The flag hides picks from batches only: while armed, a pick still shows in `status` and in the Outbox text Gilad can reply to.
 - Examples: `~/dev/telegram-bot/examples/cards/`.
@@ -84,7 +85,7 @@ Wakes are `herdr agent prompt` messages that start with a bracketed tag, such as
 | Gilad does | What happens |
 |---|---|
 | Taps a choice, picks a date, adds a note to a card, reacts to a card | Armed as a draft. Nobody wakes. The Outbox message lists what is armed. |
-| Presses **Send** (the pinned Outbox) | One batch file per card owner. One wake per owner: `[Telegram batch] Gilad pressed Send. Read <path>`. Answered cards repaint as "✓ Answered" with his picks. Picks of options marked `wakeupAgent: false` are left out of the batch; an owner with nothing left gets no batch and no wake. |
+| Presses **Send** (the pinned Outbox) | One batch file per card owner. One wake per owner: `[Telegram batch] Gilad pressed Send. Read <path>`. Answered cards repaint as "✓ Answered" with his marked picks. Picks of options marked `wakeupAgent: false` are left out of the batch; an owner with nothing left gets no batch and no wake. |
 | Sends a plain message, a photo, a voice note, a file, a forward, or replies to something that is not an open card | The Lead wakes at once, even while answers are armed. |
 | Reacts to a `say` message | The Lead wakes at once with that message's text. |
 | Edits a message the gateway delivered | Routed like the original and marked `[Telegram edit] … 'old' -> 'new'`. An armed, unsent note just takes the new text. An edit owed to a card owner waits for Send while answers are armed. |

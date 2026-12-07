@@ -1,5 +1,5 @@
 ---
-last_updated: 2026-11-15T10-05
+last_updated: 2026-12-07T13-30
 ---
 
 # Telegram writing style
@@ -12,6 +12,15 @@ Gilad liked the rich formatting in the phone trial. The problems were density, h
 - **No highlighted-background text**, regardless of color or brightness. A dark or black highlight is not an alternative.
 - **Shorter cards, split generously into individual messages.** A quiet conversation does not mean packing everything into the fewest possible bubbles.
 - **One claim or one cohesive block of information per message.** Separate messages let Gilad reply to one part of a response instead of all of it at once.
+
+## Typography that works
+
+Checked on Gilad's iPhone on 2026-12-07, in right-to-left Hebrew rich messages.
+
+- **Gaps:** a blank line between paragraphs shows no gap. For a visible gap, write `<br><br>` inside the paragraph: `First paragraph.<br><br>Second paragraph.`
+- **Use:** heading levels `#` to `######` (all distinct); a pull quote `<aside>text<cite>credit</cite></aside>`; footnotes `text[^1]` with `[^1]: note`; a `<footer>` block for small closing text; `<sup>` and `<sub>` (m², H₂O); a table `<caption>` with its credit in `<cite>`, with a space or separator before `<cite>`.
+- **Never** `==mark==`: white text on light yellow, unreadable (and a highlight).
+- **No** `<kbd>` or `<small>`: Telegram drops them silently.
 
 ## Components observed in the trial
 
