@@ -1,12 +1,12 @@
 ---
 name: telegram-bot
 description: How to interact with Gilad through Telegram. Load this when Telegram communication starts.
-last_updated: 2026-11-17T15-25
+last_updated: 2026-12-07T22-00
 ---
 
 # Telegram bot
 
-Gilad reaches the Lead of each project through that project's own Telegram bot. The generic tool `tgbot` (repo `~/dev/telegram-bot`) runs one daemon per bot. Agents never call Telegram directly.
+Gilad reaches the Lead of each project through that project's own Telegram bot. A client's bot works the same way, with the client as its person. The generic tool `tgbot` (repo `~/dev/telegram-bot`) runs one daemon per bot. Agents never call Telegram directly.
 
 ## Read both references first
 
@@ -27,7 +27,7 @@ Configuration and every command: `~/dev/telegram-bot/README.md`.
 
 ## Telegram or Inbox
 
-Default to the Plannotator Inbox. Use Telegram only when both conditions hold:
+On a client's bot, Telegram is the only channel. On Gilad's bots, default to the Plannotator Inbox. Use Telegram only when both conditions hold:
 
 1. **Gilad is away.** You cannot see whether he reads anything. In your own Inbox threads you see only the messages he sent, and partly his drafts. Treat him as away when he has sent no Inbox message in the last 10 minutes.
 2. **You need one or two decisions.** The answer must turn stopped work into resumed work. A card with a few taps fits.

@@ -1,11 +1,11 @@
 ---
-last_updated: 2026-12-07T13-30
+last_updated: 2026-12-07T22-00
 sources: ~/dev/telegram-bot (README.md, docs/DESIGN.md, docs/LESSONS.md, src/), live use with Gilad on 2026-11-14 and 2026-11-15
 ---
 
 # Interaction: commands, cards, behavior, quirks
 
-Write for Gilad with [writing-style.md](writing-style.md). This file covers how to send, and what happens after. The tool's full reference is `~/dev/telegram-bot/README.md`.
+Write with [writing-style.md](writing-style.md). This file covers how to send, and what happens after. The tool's full reference is `~/dev/telegram-bot/README.md`. "Gilad" below means the person on your bot; on a client's bot, read it as that client.
 
 ## Your bot
 
@@ -57,6 +57,7 @@ Inbox remains the default for substantial review material. Use file sending when
 id: clinic              # at most 12 characters (Telegram callback data is capped at 64 bytes)
 owner: lead             # default: the Lead. Or herdr-session:<harness>:<session id> to wake another agent on Send
 urgency: notifying      # or silent; default notifying
+columns: 1              # optional: one option per row, for long labels
 body: |                 # rich Markdown; the first line is the card's title
   ## Title
   | A | B |             # at most 3 table columns
@@ -108,9 +109,9 @@ Each item comes from the tool's code, its docs, or Gilad's own report. The histo
 5. **Files sent from the Files menu have no caption.** Telegram sends such a file at once, before he can type. Ask him to reply to the file with text.
 6. **A reply with an attached file arrives as two unlinked messages.** The text carries the reply context; the file arrives separately. Match them by time and ask him if it is unclear.
 7. **Telegram does not report deletions in private chats.** Gilad can only delete "for me", and the bot hears nothing. Do not infer anything from silence.
-8. **The bot deletes "pinned a message" lines**, so the Outbox pin stays silent.
+8. **The bot deletes "pinned a message" lines.** As of Dec 2026, Telegram still plays one sound when the Outbox gets pinned, on the first pick of a round. Nothing turns that off.
 9. **The Send key on the keyboard shows only while the letter keyboard is hidden.** On iOS he reaches it with the four-dot icon. This placement is off by default. Gilad prefers the pinned Outbox, pinned only while something is armed.
-10. **`sendWidget` is refused** (`INPUT_MEDIA_WIDGET_NOT_ALLOWED`). Do not try inline widgets. A Mini App is the escape hatch for forms too dense for chat, and is not built. Polls are unproven.
+10. **`sendWidget` is refused** (`INPUT_MEDIA_WIDGET_NOT_ALLOWED`): as of Dec 2026, Telegram has disabled widgets for ordinary bots. Do not try them. As of Dec 2026, a native poll arrives, but its frame follows the app language, not right-to-left, and `tgbot` has no poll field. A Mini App is the escape hatch for forms too dense for chat, and is not built.
 11. **Voice notes are Ogg/Opus.** They are saved under the bot's `state_dir/media/` with no extension. Convert to AAC m4a, then transcribe with the meeting transcriber at its cheapest:
 
     ```sh
