@@ -4,7 +4,7 @@ import { homedir, tmpdir } from 'node:os';
 import { buildSessionContext } from '/opt/homebrew/lib/node_modules/@earendil-works/pi-coding-agent/dist/core/session-manager.js';
 import { join } from 'node:path';
 import test from 'node:test';
-import { fileReference, open, skeleton } from '../lib/pi.mjs';
+import { changeOf, fileReference, open, skeleton } from '../lib/pi.mjs';
 
 const timestamp = '2026-11-01T08:00:00.000Z';
 const at = Date.parse(timestamp);
@@ -299,6 +299,16 @@ test('a window view lists what each earlier window still contributes, and marks 
   const html = windows[3].html();
   assert.match(html, /<h2>--- Window 2 ---<\/h2>\n<p class="run">\.\.\. 1 entry \.\.\.<\/p>\n<p><span class="id">final<\/span>/);
   assert.doesNotMatch(html, /<script|https?:/, 'The page is self-contained and static');
+});
+
+const REPLY = 'Plannotator Inbox: Coordination (msg_1)\nThis is a user reply from Plannotator Inbox.\n[Thread msg_0: 9 messages, nothing open]\n\nShip it on Sunday.\n\n[for context: read_thread]';
+
+test('a Plannotator reply that only lost whole wrapper lines is Inbox-trimmed; any other change is Summarized', () => {
+  assert.equal(changeOf(REPLY, 'Plannotator Inbox: Coordination (msg_1)\n\nShip it on Sunday.'), 'Inbox-trimmed');
+  assert.equal(changeOf(REPLY, 'Plannotator Inbox: Coordination (msg_1)\n\nShip it soon.'), 'Summarized', 'A changed line may change the person\'s words');
+  assert.equal(changeOf(REPLY, '[Folded. Span: the Sunday release.] Gilad approved shipping.'), 'Summarized', 'A fold note replaces the reply');
+  assert.equal(changeOf('Line one.\nLine two.', 'Line one.'), 'Summarized', 'Only Inbox replies are Inbox-trimmed');
+  assert.equal(changeOf(REPLY, [{ type: 'text', text: REPLY }]), null, 'A restored entry is unchanged');
 });
 
 const REAL_SESSION = join(homedir(), '.pi/agent/sessions/--Users-giladbarnea-clients-avidor--/2026-12-10T20-59-13-044Z_01a261c0-c512-70a5-b84d-ec74853214f3.jsonl');

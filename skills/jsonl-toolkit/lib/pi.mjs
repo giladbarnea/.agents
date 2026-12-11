@@ -157,6 +157,21 @@ function contextOf(entries) {
 }
 
 const storedContent = entry => blocks(sessionEntryToContextMessages(entry).at(-1).content);
+const textOfBlocks = content => content.filter(block => block.type === 'text').map(block => block.text).join('\n');
+
+/**
+ * How a context edit changed an entry's content, as a tag: null when unchanged or restored; Inbox-trimmed when a
+ * Plannotator Inbox reply only lost whole lines (its wrapper), so the person's words are intact; otherwise Summarized.
+ *
+ * >>> changeOf('Plannotator Inbox: T (msg_1)\nThis is a user reply…\n\nYes.', 'Plannotator Inbox: T (msg_1)\n\nYes.')  // 'Inbox-trimmed'
+ */
+export function changeOf(stored, current) {
+  const [before, after] = [blocks(stored), blocks(current)];
+  if (isDeepStrictEqual(before, after)) return null;
+  const storedLines = new Set(textOfBlocks(before).split('\n'));
+  const onlyLinesRemoved = after.every(block => block.type === 'text') && textOfBlocks(after).split('\n').every(line => storedLines.has(line));
+  return textOfBlocks(before).startsWith('Plannotator Inbox:') && onlyLinesRemoved ? 'Inbox-trimmed' : 'Summarized';
+}
 // Entry types that can reach the model, by Pi's own projection; context_edit, custom, model_change and the rest are bookkeeping.
 const reachesModel = entry => sessionEntryToContextMessages(entry).length > 0;
 
@@ -233,7 +248,7 @@ export class Window {
       if (line.header) return `--- Window ${line.header} ---`;
       if (line.all !== undefined) return `... all ${line.all} entries in this window ...`;
       if (line.hidden) return `... ${line.hidden} entr${line.hidden === 1 ? 'y' : 'ies'} ...`;
-      return `${line.entry.id} [ ${line.label}${line.preview ? `: ${shortened(line.preview, preview)}` : ''} ]${line.item.replaced ? ' _Summarized_' : ''}`;
+      return `${line.entry.id} [ ${line.label}${line.preview ? `: ${shortened(line.preview, preview)}` : ''} ]${line.item.change ? ` _${line.item.change}_` : ''}`;
     }).join('\n');
   }
 
@@ -245,7 +260,7 @@ export class Window {
       if (line.all !== undefined) return `<p class="run">... all ${line.all} entries in this window ...</p>`;
       if (line.hidden) return `<p class="run">... ${line.hidden} entr${line.hidden === 1 ? 'y' : 'ies'} ...</p>`;
       const text = line.preview ? `: <span class="preview">${escape(shortened(line.preview, preview))}</span>` : '';
-      return `<p><span class="id">${line.entry.id}</span> [ <span class="label">${line.label}</span>${text} ]${line.item.replaced ? ' <em>_Summarized_</em>' : ''}</p>`;
+      return `<p><span class="id">${line.entry.id}</span> [ <span class="label">${line.label}</span>${text} ]${line.item.change ? ` <em>_${line.item.change}_</em>` : ''}</p>`;
     }).join('\n');
     const title = `Context window ${this.index} of ${this.session.windows().length} · ${this.session.id}`;
     return `<!doctype html>
@@ -298,7 +313,7 @@ function itemOf({ sourceEntry: entry, messages }, edited) {
     tokens: messages.reduce((total, part) => total + estimateTokens(part), 0),
     editable: entry.type === 'custom_message' || (entry.type === 'message' && EDITABLE_ROLES.has(entry.message.role)),
     edited: edited.has(entry.id),
-    replaced: edited.has(entry.id) && !isDeepStrictEqual(blocks(message.content), storedContent(entry)),
+    change: edited.has(entry.id) ? changeOf(storedContent(entry), message.content) : null,
     toolCalls: message.role === 'assistant' ? message.content.filter(block => block.type === 'toolCall').map(block => block.id) : [],
     answers: message.role === 'toolResult' ? message.toolCallId : undefined,
     text: messages.map(part => renderMessage(part)).join('\n'),
