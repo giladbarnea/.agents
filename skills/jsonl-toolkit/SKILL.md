@@ -161,7 +161,7 @@ A call marked `no-result-in-file` says only that. In a raw export it means an in
 
 Read [`references/pi-session-jsonl.md`](references/pi-session-jsonl.md) before changing a native Pi session.
 
-Do the work in a Node script with [`lib/pi.mjs`](references/pi-lib.md). It opens a session by path or session-ID prefix, shows what the model receives, selects entries, previews context edits and applies them safely. It also installs a prepared message array as a new context. Compose its building blocks; it decides nothing for you.
+Do the work in a Node script with [`lib/pi.mjs`](references/pi-lib.md). It opens a session by path or session-ID prefix, shows what the model receives and what each context window was compiled of, selects entries, previews context edits and applies them safely. It also installs a prepared message array as a new context. Compose its building blocks; it decides nothing for you.
 
 The Python converters keep their own helpers in `scripts/pi_session.py`. They check output with Pi's loader through `node scripts/pi-goldload.mjs session.jsonl`.
 

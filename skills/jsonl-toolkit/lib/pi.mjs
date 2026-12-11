@@ -13,7 +13,7 @@ import { appendFileSync, copyFileSync, existsSync, globSync, readFileSync, write
 import { isDeepStrictEqual } from 'node:util';
 import { homedir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
-import { SessionManager, buildSessionProjection } from '/opt/homebrew/lib/node_modules/@earendil-works/pi-coding-agent/dist/core/session-manager.js';
+import { SessionManager, buildSessionProjection, sessionEntryToContextMessages } from '/opt/homebrew/lib/node_modules/@earendil-works/pi-coding-agent/dist/core/session-manager.js';
 import { estimateProjectedContextTokens, estimateTokens } from '/opt/homebrew/lib/node_modules/@earendil-works/pi-coding-agent/dist/core/compaction/compaction.js';
 import { convertToLlm } from '/opt/homebrew/lib/node_modules/@earendil-works/pi-coding-agent/dist/core/messages.js';
 
@@ -70,6 +70,7 @@ function parse(bytes, path) {
 /** One native session file as it was when opened. Its methods read; only Change.apply writes. */
 export class Session {
   #context;
+  #windows;
 
   constructor(path, bytes) {
     this.path = path;
@@ -99,6 +100,15 @@ export class Session {
   context() {
     this.#context ??= contextOf(this.entries);
     return this.#context;
+  }
+
+  /**
+   * The context windows of the active path, oldest first. A compaction starts a new window, and so does a series of
+   * context edits: consecutive context_edit entries with no model-visible entry between them.
+   */
+  windows() {
+    this.#windows ??= windowsOf(this);
+    return this.#windows;
   }
 
   /** Start a set of context edits. Accepts saved decisions, the array Draft.save writes. */
@@ -146,6 +156,133 @@ function contextOf(entries) {
   return new Context(items, projection);
 }
 
+const storedContent = entry => blocks(sessionEntryToContextMessages(entry).at(-1).content);
+// Entry types that can reach the model, by Pi's own projection; context_edit, custom, model_change and the rest are bookkeeping.
+const reachesModel = entry => sessionEntryToContextMessages(entry).length > 0;
+
+function windowsOf(session) {
+  const branch = session.branch;
+  const starts = [0];
+  let inEditSeries = false;
+  branch.forEach((entry, index) => {
+    const opens = entry.type === 'compaction' || (entry.type === 'context_edit' && !inEditSeries);
+    if (opens && index > 0) starts.push(index);
+    if (entry.type === 'context_edit') inEditSeries = true;
+    else if (reachesModel(entry)) inEditSeries = false;
+  });
+  return starts.map((start, index) => new Window(session, index + 1, branch.slice(0, starts[index + 1] ?? branch.length), start));
+}
+
+/** One context window: the active path from its opening compaction or edit series up to the next one. Numbered from 1. */
+export class Window {
+  #context;
+
+  constructor(session, index, path, start) {
+    this.session = session;
+    this.index = index;
+    this.path = path;
+    this.entries = path.slice(start);
+    this.timestamp = this.entries[0].timestamp;
+    this.kind = { compaction: 'compaction', context_edit: 'edits' }[this.entries[0].type] ?? 'start';
+    this.edits = this.entries.filter(entry => entry.type === 'context_edit').length;
+    this.created = this.entries.filter(reachesModel);
+  }
+
+  /** The snapshot: what the model received at the end of this window. */
+  context() {
+    this.#context ??= contextOf(this.path);
+    return this.#context;
+  }
+
+  /**
+   * What this window's snapshot was compiled of: for each window up to this one, its created entries in order, each
+   * with its snapshot item, or null when the snapshot does not show it.
+   */
+  composition() {
+    const snapshot = this.context();
+    return this.session.windows().slice(0, this.index).map(window => ({
+      window,
+      entries: window.created.map(entry => ({ entry, item: snapshot.byId.get(entry.id) ?? null })),
+    }));
+  }
+
+  /**
+   * The composition as lines: per window a header, then visible entries and runs of hidden ones.
+   * This window shows only its count, because everything created in it is visible.
+   */
+  lines() {
+    return this.composition().flatMap(({ window, entries }) => {
+      const header = { header: window.index };
+      if (window === this) {
+        demand(entries.every(({ item }) => item), `Window ${this.index} hides an entry created in it`);
+        return [header, { all: entries.length }];
+      }
+      const lines = [header];
+      for (const { entry, item } of entries) {
+        if (item) lines.push({ entry, item, ...describe(entry) });
+        else if (lines.at(-1).hidden) lines.at(-1).hidden++;
+        else lines.push({ hidden: 1 });
+      }
+      return lines;
+    });
+  }
+
+  /** Plain text, one line per line of lines(). preview clips each entry's preview. */
+  text({ preview = 60 } = {}) {
+    return this.lines().map(line => {
+      if (line.header) return `--- Window ${line.header} ---`;
+      if (line.all !== undefined) return `... all ${line.all} entries in this window ...`;
+      if (line.hidden) return `... ${line.hidden} entr${line.hidden === 1 ? 'y' : 'ies'} ...`;
+      return `${line.entry.id} [ ${line.label}${line.preview ? `: ${shortened(line.preview, preview)}` : ''} ]${line.item.replaced ? ' _Summarized_' : ''}`;
+    }).join('\n');
+  }
+
+  /** A self-contained HTML page of the same lines: inline CSS, no script, no network. */
+  html({ preview = 60 } = {}) {
+    const escape = value => String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const body = this.lines().map(line => {
+      if (line.header) return `<h2>--- Window ${line.header} ---</h2>`;
+      if (line.all !== undefined) return `<p class="run">... all ${line.all} entries in this window ...</p>`;
+      if (line.hidden) return `<p class="run">... ${line.hidden} entr${line.hidden === 1 ? 'y' : 'ies'} ...</p>`;
+      const text = line.preview ? `: <span class="preview">${escape(shortened(line.preview, preview))}</span>` : '';
+      return `<p><span class="id">${line.entry.id}</span> [ <span class="label">${line.label}</span>${text} ]${line.item.replaced ? ' <em>_Summarized_</em>' : ''}</p>`;
+    }).join('\n');
+    const title = `Context window ${this.index} of ${this.session.windows().length} · ${this.session.id}`;
+    return `<!doctype html>
+<html><head><meta charset="utf-8"><title>${escape(title)}</title>
+<style>
+body { font: 13px/1.45 ui-monospace, Menlo, monospace; margin: 2em; color: #1d1d1f; background: #fff; }
+h1 { font-size: 15px; } h2 { font-size: 13px; margin: 1.2em 0 0.2em; }
+p { margin: 0; white-space: pre-wrap; }
+.id { color: #8e8e93; } .label { font-weight: 600; } .run { color: #8e8e93; } em { color: #b25000; }
+@media (prefers-color-scheme: dark) { body { color: #e5e5ea; background: #1c1c1e; } }
+</style></head><body>
+<h1>${escape(title)}</h1>
+<p class="run">${escape(this.session.path)}<br>Snapshot at ${this.entries.at(-1).timestamp}: ${this.context().length} visible entries.</p>
+${body}
+</body></html>\n`;
+  }
+}
+
+const LABELS = { system: 'system message', user: 'user message', toolResult: 'tool call output', bashExecution: 'bash execution', custom: 'custom message', compactionSummary: 'compaction summary', branchSummary: 'branch summary' };
+const shortened = (text, length) => text.length <= length ? text : `${text.slice(0, length - 1).trimEnd()}…`;
+const oneLine = text => text.slice(0, 2000).replace(/\s+/g, ' ').trim();
+
+/** A type label and a one-line preview of an entry's stored content, to identify it. */
+export function describe(entry) {
+  const message = sessionEntryToContextMessages(entry).at(-1);
+  if (message.role === 'assistant') {
+    const calls = message.content.filter(block => block.type === 'toolCall');
+    const text = message.content.filter(block => block.type === 'text').map(block => block.text).join('\n');
+    if (calls.length === 0) return { label: 'agent response', preview: oneLine(text) };
+    return { label: 'tool call input', preview: calls.map(call => `${call.name} ${oneLine(renderValue(Object.values(call.arguments ?? {})[0] ?? ''))}`).join('; ') };
+  }
+  demand(LABELS[message.role], `Entry ${entry.id} has an unknown role ${message.role}`);
+  const prefix = { toolResult: message.toolName, custom: message.customType }[message.role];
+  const text = oneLine(renderMessage(message));
+  return { label: LABELS[message.role], preview: prefix ? `${prefix}: ${text}` : text };
+}
+
 function itemOf({ sourceEntry: entry, messages }, edited) {
   const message = messages.at(-1);
   return Object.freeze({
@@ -161,6 +298,7 @@ function itemOf({ sourceEntry: entry, messages }, edited) {
     tokens: messages.reduce((total, part) => total + estimateTokens(part), 0),
     editable: entry.type === 'custom_message' || (entry.type === 'message' && EDITABLE_ROLES.has(entry.message.role)),
     edited: edited.has(entry.id),
+    replaced: edited.has(entry.id) && !isDeepStrictEqual(blocks(message.content), storedContent(entry)),
     toolCalls: message.role === 'assistant' ? message.content.filter(block => block.type === 'toolCall').map(block => block.id) : [],
     answers: message.role === 'toolResult' ? message.toolCallId : undefined,
     text: messages.map(part => renderMessage(part)).join('\n'),

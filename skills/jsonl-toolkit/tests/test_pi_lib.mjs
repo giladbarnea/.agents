@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
+import { buildSessionContext } from '/opt/homebrew/lib/node_modules/@earendil-works/pi-coding-agent/dist/core/session-manager.js';
 import { join } from 'node:path';
 import test from 'node:test';
 import { fileReference, open, skeleton } from '../lib/pi.mjs';
@@ -247,4 +248,66 @@ test('a draft refuses a payload reference whose anchor leaves the context', t =>
 test('notation helpers escape attribute values', () => {
   assert.equal(skeleton({ name: 'bash', command: 'a && b', purpose: 'Say "hi"', outcome: '<ok>' }), '<tool-skeleton name="bash" command="a &amp;&amp; b" purpose="Say &quot;hi&quot;" outcome="&lt;ok&gt;"/>');
   assert.equal(fileReference('Read', 'src/a.py', 'r1'), '<Read path="src/a.py" id="r1"/>');
+});
+
+const WINDOWED = chain([
+  ['question', { type: 'message', message: user('Why is the tree slow?') }],
+  ['call', { type: 'message', message: assistant([{ type: 'toolCall', id: 'tool-1', name: 'bash', arguments: { command: 'time herdr-tree session list' } }]) }],
+  ['result', { type: 'message', message: result('tool-1', 'bash', 'real 1.3s') }],
+  ['answer', { type: 'message', message: assistant([{ type: 'text', text: 'Reading every session file takes 1.3 s.' }]) }],
+  ['omitCall', { type: 'context_edit', targetId: 'call', replacement: null }],
+  ['omitResult', { type: 'context_edit', targetId: 'result', replacement: null }],
+  ['bookkeeping', { type: 'custom', customType: 'some-extension', data: {} }],
+  ['summarize', { type: 'context_edit', targetId: 'answer', replacement: { content: [{ type: 'text', text: 'Measured: 1.3 s.' }] } }],
+  ['rewordQuestion', { type: 'context_edit', targetId: 'question', replacement: { content: [{ type: 'text', text: 'Slow tree?' }] } }],
+  ['restoreQuestion', { type: 'context_edit', targetId: 'question', replacement: { content: [{ type: 'text', text: 'Why is the tree slow?' }] } }],
+  ['followup', { type: 'message', message: user('Make it faster.') }],
+  ['final', { type: 'message', message: assistant([{ type: 'text', text: 'Read the daemon snapshot instead.' }]) }],
+  ['lone', { type: 'context_edit', targetId: 'final', replacement: { content: [{ type: 'text', text: 'Use the snapshot.' }] } }],
+  ['compaction', { type: 'compaction', summary: 'We made the tree fast.', firstKeptEntryId: 'final', tokensBefore: 100 }],
+  ['after', { type: 'message', message: user('Thanks.') }],
+]);
+
+test('windows split at compactions and at edit series, which bookkeeping entries do not interrupt', t => {
+  const windows = open(fixture(t, { entries: WINDOWED }).path).windows();
+  assert.deepEqual(windows.map(({ index, kind, edits }) => [index, kind, edits]), [[1, 'start', 0], [2, 'edits', 5], [3, 'edits', 1], [4, 'compaction', 0]]);
+  assert.deepEqual(windows.map(window => window.created.map(entry => entry.id)), [['question', 'call', 'result', 'answer'], ['followup', 'final'], [], ['compaction', 'after']]);
+  assert.deepEqual(windows[1].context().ids, ['question', 'answer', 'followup', 'final']);
+  assert.deepEqual(windows.at(-1).context().ids, open(fixture(t, { entries: WINDOWED }).path).context().ids, 'The latest snapshot is what the model receives now');
+});
+
+test('a window view lists what each earlier window still contributes, and marks replaced entries Summarized', t => {
+  const windows = open(fixture(t, { entries: WINDOWED }).path).windows();
+  assert.equal(windows[1].text({ preview: 12 }), [
+    '--- Window 1 ---',
+    'question [ user message: Why is the… ]',
+    '... 2 entries ...',
+    'answer [ agent response: Reading eve… ] _Summarized_',
+    '--- Window 2 ---',
+    '... all 2 entries in this window ...',
+  ].join('\n'), 'A restored entry is not Summarized; omitted entries fold into one run');
+  assert.equal(windows[3].text(), [
+    '--- Window 1 ---',
+    '... 4 entries ...',
+    '--- Window 2 ---',
+    '... 1 entry ...',
+    'final [ agent response: Read the daemon snapshot instead. ] _Summarized_',
+    '--- Window 3 ---',
+    '--- Window 4 ---',
+    '... all 2 entries in this window ...',
+  ].join('\n'));
+  const html = windows[3].html();
+  assert.match(html, /<h2>--- Window 2 ---<\/h2>\n<p class="run">\.\.\. 1 entry \.\.\.<\/p>\n<p><span class="id">final<\/span>/);
+  assert.doesNotMatch(html, /<script|https?:/, 'The page is self-contained and static');
+});
+
+const REAL_SESSION = join(homedir(), '.pi/agent/sessions/--Users-giladbarnea-clients-avidor--/2026-12-10T20-59-13-044Z_01a261c0-c512-70a5-b84d-ec74853214f3.jsonl');
+
+test('on a long real session, the latest view shows exactly the model context, in order', { skip: !existsSync(REAL_SESSION) && 'real session not on this machine' }, () => {
+  const session = open(REAL_SESSION);
+  const latest = session.windows().at(-1);
+  const shown = latest.composition().flatMap(({ entries }) => entries.filter(({ item }) => item).map(({ entry }) => entry.id));
+  assert.deepEqual(shown, session.context().ids);
+  const piMessages = buildSessionContext(session.entries).messages.length;
+  assert.equal(latest.composition().flatMap(({ entries }) => entries.filter(({ item }) => item)).reduce((total, { item }) => total + item.messages.length, 0), piMessages);
 });
