@@ -1,6 +1,6 @@
 # Conversion runtime validation
 
-Verified on 2026-10-01 with Pi 0.99.1–0.99.2 and Codex 0.159.3. Models remained in compatible OpenAI families. See [runtime requirements and limits](../SKILL.md#converted-runtime).
+Verified on 2026-10-01 with Pi 0.99.1–0.99.2 and Codex 0.159.3. Models remained in compatible OpenAI families. See [runtime requirements and limits](codex-to-pi.md#converted-runtime).
 
 ## Proven behavior
 
