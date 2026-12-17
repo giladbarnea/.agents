@@ -1,5 +1,5 @@
 ---
-updated: "2026-11-15 14-55 IST"
+last_updated: 2026-12-17T12-50
 description: How the org maps onto Herdr and herdr-tree, and how agents read and change it
 author: `herdr-tree` Lead
 ---
@@ -10,7 +10,7 @@ herdr-tree records who leads each project, who owns what, and where each session
 
 ## Terms
 
-1. Coordinator is herdr-tree's `coordinator` role (❖), Lead its `leader` role (★), and Owner its `owner` role (▲). Workers have no role. As teammates without panes, herdr-tree mostly does not see them.
+1. Coordinator is herdr-tree's `coordinator` role (❖), Lead its `lead` role (★), and Owner its `owner` role (▲). Workers have no role. As teammates without panes, herdr-tree mostly does not see them.
 2. A session's project is its manual assignment, else its git repository, else its directory. Each project has one Herdr workspace.
 3. A session's identity is its harness plus its full session ID. A pane address (`w69:p2`) changes when panes move. Look it up just before you use it.
 
@@ -26,7 +26,7 @@ herdr-tree records who leads each project, who owns what, and where each session
 
 ## Reading the org
 
-1. `herdr-tree org coordinator list`, `herdr-tree org leader list` and `herdr-tree org owner list` print JSON: project, harness, full session ID, label, pane address, workspace and status. Closed Coordinators, Leads and Owners are listed too, with no pane address. Each row also has `declared_at` and `declared_by`: `gilad`, or the declaring agent's harness and session ID (null before Nov 10 2026). Each Owner row also names its `lead` (`harness` and `session_id`), or null when unresolved. `herdr-tree org list` puts those same rows in one JSON array, ordered by project name, then Coordinator, Lead and Owner, then each role list's existing order. Filter with `jq`.
+1. `herdr-tree org coordinator list`, `herdr-tree org lead list` and `herdr-tree org owner list` print JSON: project, harness, full session ID, label, pane address, workspace and status. Closed Coordinators, Leads and Owners are listed too, with no pane address. Each row also has `declared_at` and `declared_by`: `gilad`, or the declaring agent's harness and session ID (null before Nov 10 2026). Each Owner row also names its `lead` (`harness` and `session_id`), or null when unresolved. `herdr-tree org list` puts those same rows in one JSON array, ordered by project name, then Coordinator, Lead and Owner, then each role list's existing order. Filter with `jq`.
 2. `herdr-tree session list` prints every open session: pane, harness, session ID, role, suggested role, project, status, tags and annotation. Closed sessions are not listed.
 3. `herdr-tree history [--pane <pane> | --session <id>]` prints role and project changes: what changed, when, and by whom. Automatic unreachable clears name their native event or Pi switch in `reason` and use `by: "herdr-tree"`.
 4. `herdr-tree project list` prints the known projects.
@@ -39,7 +39,7 @@ herdr-tree records who leads each project, who owns what, and where each session
 2. `herdr-tree project set <name or directory> --pane <pane>` assigns a project.
 3. `herdr-tree annotation set "<text>" --pane <pane>` leaves a note on a session.
 4. `herdr-tree mark open_concern --note "<what is pending>"` marks something pending.
-5. Use `herdr-tree mark coordinator` to appoint a Coordinator, `clear` to unset it, and `mark leader` to appoint a Lead. Choose `--replace HARNESS:FULL_SESSION_ID` or `--add` for the one-Lead conflict; the flags are mutually exclusive. Re-marking an existing Lead is idempotent.
+5. Use `herdr-tree mark coordinator` to appoint a Coordinator, `clear` to unset it, and `mark lead` to appoint a Lead. Choose `--replace HARNESS:FULL_SESSION_ID` or `--add` for the one-Lead conflict; the flags are mutually exclusive. Re-marking an existing Lead is idempotent.
 6. Only Gilad manually makes, replaces or ends a Coordinator or Lead. The event-driven releases and same-session recovery in rules 2–3 are the automatic exceptions. The CLI does not enforce who makes manual changes; it records the actor in history. Do not change these roles unless Gilad asks.
 7. Close herdr panes after their work is complete. This is not a destructive action anyway: roles, history and desks stay, and the session can be resumed.
 
