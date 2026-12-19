@@ -16,6 +16,7 @@ import { basename, join, resolve } from 'node:path';
 import { SessionManager, buildSessionProjection, sessionEntryToContextMessages } from '/opt/homebrew/lib/node_modules/@earendil-works/pi-coding-agent/dist/core/session-manager.js';
 import { estimateProjectedContextTokens, estimateTokens } from '/opt/homebrew/lib/node_modules/@earendil-works/pi-coding-agent/dist/core/compaction/compaction.js';
 import { convertToLlm } from '/opt/homebrew/lib/node_modules/@earendil-works/pi-coding-agent/dist/core/messages.js';
+import { createRequire } from 'node:module';
 
 export const PI_PACKAGE = '/opt/homebrew/lib/node_modules/@earendil-works/pi-coding-agent';
 export const SESSIONS_DIRECTORY = join(homedir(), '.pi/agent/sessions');
@@ -109,6 +110,27 @@ export class Session {
   windows() {
     this.#windows ??= windowsOf(this);
     return this.#windows;
+  }
+
+  /**
+   * Compile edit_context operations with the extension's own compiler into a Change to check and apply. The session is
+   * stopped, so its latest assistant message is editable. The Change's `effects` names what each operation does beyond its
+   * target, such as the result a fold removes with its call. An invalid operation throws, naming it.
+   */
+  operations(operations) {
+    const effects = [];
+    const compilerPath = process.env.PI_SELF_EDIT_CONTEXT_COMPILER ?? join(homedir(), 'dev/pi-extensions/pi-self-edit-context/compile.ts');
+    const { compileOperations, validateProjection } = createRequire(import.meta.url)(compilerPath);
+    const snapshot = JSON.parse(JSON.stringify(operations));
+    demand(isDeepStrictEqual(snapshot, operations), 'Operations must be JSON data');
+    const drafts = compileOperations(this.context().projection, snapshot, { effects, latestIsRunning: false });
+    demand(drafts.some(draft => draft.type === 'context_edit'), 'Nothing to apply: the operations leave the context unchanged');
+    return new Change(this, manager => {
+      for (const draft of drafts) {
+        if (draft.type === 'context_edit') manager.appendContextEdit(draft.targetId, draft.replacement);
+        else manager.appendCustomEntry(draft.customType, draft.data);
+      }
+    }, { effects, validateProjection });
   }
 
   /** Start a set of context edits. Accepts saved decisions, the array Draft.save writes. */
@@ -712,8 +734,10 @@ export class Draft {
 
 /** Entries to append to a session, materialized once, so the checked entries are the written ones. */
 export class Change {
-  constructor(session, append, { userFirst = false, anchors = [] } = {}) {
+  constructor(session, append, { userFirst = false, anchors = [], effects = [], validateProjection } = {}) {
+    this.validateProjection = validateProjection;
     this.session = session;
+    this.effects = effects;
     const manager = SessionManager.inMemory(session.header.cwd, undefined, [session.header, ...session.entries]);
     append(manager);
     this.entries = manager.getEntries().slice(session.entries.length);
@@ -724,6 +748,10 @@ export class Change {
 
   /** Raise unless every tool call pairs with a result, every payload reference finds its anchor, and, for edits of a conversation, a user message comes first. */
   check() {
+    if (this.validateProjection) {
+      this.validateProjection(this.session.context().projection, this.context.projection);
+      return this;
+    }
     // Pi sends custom, Bash and summary messages as user messages, so judge the converted roles.
     const first = convertToLlm(this.context.messages).find(message => message.role !== 'system');
     const problems = [

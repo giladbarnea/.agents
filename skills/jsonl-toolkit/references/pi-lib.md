@@ -23,7 +23,7 @@ Gilad set this approach on 2026-11-01, when the library replaced a scattered set
 | Knowledge | Where it belongs |
 |---|---|
 | Pi's session format, tree, active path and discovery | The library |
-| What `context_edit` can target, and that a later edit of an entry wins | The library |
+| What `context_edit` can target, and that a later edit of an entry wins | The library, through the self-edit-context extension's compiler |
 | How Pi pairs tool calls with results, and how it converts custom, Bash and summary messages for providers | The library |
 | Safe writing: no repair on read, fingerprints, backups, append-only output, reload checks | The library |
 | smart-compact's notation formats, such as the skeleton | The library, as pure formatters of text the agent writes |
@@ -69,14 +69,34 @@ UUIDv7 session IDs start with a timestamp, so sessions created in the same minut
 
 ## The parts
 
-1. **`open(reference)` returns a `Session`.** It has `path`, `bytes`, `fingerprint`, `header`, `entries`, `entry(id)`, `branch`, `context()`, `windows()`, `edit(decisions)`, `install(messages)` and `check()`. Reading never changes the file.
+1. **`open(reference)` returns a `Session`.** It has `path`, `bytes`, `fingerprint`, `header`, `entries`, `entry(id)`, `branch`, `context()`, `windows()`, `operations(operations)`, `edit(decisions)`, `install(messages)` and `check()`. Reading never changes the file.
 2. **`Context` is the whole model context.** It adds `item(id)`, `messages`, `model`, `tokens`, `usage` and `wire(model)` to a selection. `tokens` is Pi's character estimate, counting the current system prompt once. `usage` is what the provider billed for the last assistant message. `wire()` is async and returns the messages after Pi's provider conversion.
 3. **`Selection` is an ordered subset.** `where`, `except`, `between`, `roles`, `custom`, `editable`, `find`, `largest` and `complete` each return a new selection. `ids`, `length`, `tokens`, `first`, `last`, `outline()` and `render({ clip })` read it. `duplicateStrings({ minLength })` returns groups of byte-identical strings, each with the `{ entryId, path }` locations it sits at. A path is an array from the message, such as `['content', 1, 'arguments', 'content']`.
 4. **Each item** has `id`, `role`, `label`, `customType`, `timestamp`, `content`, `messages`, `entry`, `model`, `tokens`, `editable`, `edited`, `change`, `toolCalls`, `answers` and `text`. `edited` means a context edit targets the entry. `change` is `changeOf(stored, current)`: null when the content equals what is stored (so a restored entry is edited with no change), `Inbox-trimmed` when a Plannotator Inbox reply only lost whole lines (its wrapper), otherwise `Summarized`.
 5. **`Draft` collects decisions.** `omit`, `replace`, `rewrite` and `keep` take IDs, items, selections, or arrays of them. The last decision for an entry wins. `dedupe(group or locations)` keeps the last string and replaces the earlier ones with a reference to it. `dedupePassage({ entryId, path, start, end }, { within })` does the same for a passage inside larger strings, keeping the occurrence you pass, which should be the last; tool results that combine several outputs rarely repeat as whole strings, so this is the common case there. `decisions` and `save(path)` export them, and `session.edit(decisions)` restores them. `context()`, `check()`, `report()` and `apply({ to, marker })` act on them.
-6. **`Change` holds the entries to append.** It materializes them once, so the checked entries are the written entries. It has `context`, `check()` and `apply({ to })`.
-7. **`Window` is one context window** of the active path. A compaction starts a new window, and so does an edit series: consecutive `context_edit` entries with no model-visible entry between them; bookkeeping entries such as a fold's range record do not break a series. `session.windows()` lists them from 1. A window has `index`, `kind` (`start`, `edits` or `compaction`), `timestamp`, `edits`, `entries` (its stretch of the active path), `created` (its entries that can reach the model, by Pi's projection) and `context()`, its snapshot: what the model received at the window's end. `composition()` pairs every entry created up to this window with its snapshot item, or null when the snapshot hides it; `lines()`, `text({ preview })` and `html({ preview })` render it as window headers, visible entries, `... N entries ...` runs of hidden ones, and each changed entry's `change` as a tag, such as `_Summarized_`. `describe(entry)` gives the type label and preview.
-8. **Notation:** `skeleton(…)` and `fileReference(…)` format smart-compact's notation; that subskill documents them. Deduplication marks the kept copy `[Payload <entry>:<n>] … [/Payload]` and writes `[Exact duplicate of payload <entry>:<n>.]` in its place elsewhere.
+6. **`Change` holds the entries to append.** It materializes them once, so the checked entries are the written entries. It has `context`, `effects`, `check()` and `apply({ to })`.
+7. **`session.operations(operations)` compiles an ordered `edit_context` batch into a `Change`.** Only this path loads the extension compiler. It defaults to `~/dev/pi-extensions/pi-self-edit-context/compile.ts`. For a worktree, set `PI_SELF_EDIT_CONTEXT_COMPILER` to its absolute `compile.ts` path. Use Node with native TypeScript loading. A stopped session can edit the last completed assistant entry. The caller must verify that the session is stopped before applying in place.
+8. **Preview a range** on the full window with `context.between(from, to).editable().where(test)`. A filtered view can skip intervening entries.
+
+9. **`Window` is one context window** of the active path. A compaction starts a new window, and so does an edit series: consecutive `context_edit` entries with no model-visible entry between them; bookkeeping entries such as a fold's range record do not break a series. `session.windows()` lists them from 1. A window has `index`, `kind` (`start`, `edits` or `compaction`), `timestamp`, `edits`, `entries` (its stretch of the active path), `created` (its entries that can reach the model, by Pi's projection) and `context()`, its snapshot: what the model received at the window's end. `composition()` pairs every entry created up to this window with its snapshot item, or null when the snapshot hides it; `lines()`, `text({ preview })` and `html({ preview })` render it as window headers, visible entries, `... N entries ...` runs of hidden ones, and each changed entry's `change` as a tag, such as `_Summarized_`. `describe(entry)` gives the type label and preview.
+10. **Notation:** `skeleton(…)` and `fileReference(…)` format smart-compact's notation; that subskill documents them. Deduplication marks the kept copy `[Payload <entry>:<n>] … [/Payload]` and writes `[Exact duplicate of payload <entry>:<n>.]` in its place elsewhere.
+
+## Ordered operations
+
+```js
+const session = open(path);
+const change = session.operations([{ foldRange: { from, to, note: 'Sizing experiments', summary: 'Limit: 8 MB.' } }]);
+change.check();                             // validate the completed window, without writing
+console.log(change.effects, change.entries); // implied effects and the exact records to append
+change.apply({ to: copyPath });             // the source remains untouched
+```
+
+The library shares explicit operations and replay checks with the live tool. It does not perform live-only outline cleanup. Errors identify conflicting operations. A restore followed by a replacement is valid. Editing a still-removed target fails. An empty change fails.
+
+- `{id, replacement}` accepts text or null. A tool call block accepts `{arguments: {...}}` instead, keeping its name and ID. A call edit never executes the tool.
+- `{fold: callBlockId, note}` removes the call and result together. `{foldRange: {from, to, note, summary?}}` records the visible editable members. Only a multi-entry range takes a runtime summary. Notes stay in `self-edit-context.range` custom entries.
+- `{restore: entryId}` restores an entry and its tool partners. `{restoreRange: foldId}` restores the original members of a fold by its custom entry ID, even after a partial restore. Inspect `change.entries` or the reopened session’s active branch for those records.
+- `{dropThinking: {before, except?}}` removes earlier thinking blocks. Effects identify the blocks.
 
 ## The library enforces these rules
 

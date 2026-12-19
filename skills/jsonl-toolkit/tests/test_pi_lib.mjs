@@ -138,6 +138,117 @@ test('apply appends checked edits in place after a verified backup, and Pi reloa
   assert.deepEqual(reopened.check().abandoned, 0);
 });
 
+test('offline operations leave the input unchanged and report the folded result', t => {
+  const { path, bytes, directory } = fixture(t);
+  const session = open(path);
+  const change = session.operations([{ fold: 'call.c0', note: 'private' }, { id: 'final', replacement: 'Read the snapshot.' }]);
+  assert.deepEqual(change.effects, ['fold call.c0: also removes its result result']);
+  change.check();
+  assert.deepEqual(readFileSync(path), bytes);
+  assert(!existsSync(path + '.backup-0'));
+  assert(session.context().byId.has('result'));
+  const copy = join(directory, 'copy.jsonl');
+  change.apply({ to: copy });
+  const reopened = open(copy);
+  assert.deepEqual(reopened.context().messages, change.context.messages);
+  assert.deepEqual(reopened.entries.slice(session.entries.length), change.entries);
+  assert(!reopened.context().byId.has('result'));
+  assert.deepEqual(reopened.context().item('call').content.map(block => block.type), ['thinking']);
+  assert(!JSON.stringify(reopened.context().messages).includes('private'));
+  assert.equal(reopened.context().item('final').text, 'Read the snapshot.');
+  assert.deepEqual(readFileSync(path), bytes);
+  assert.throws(() => change.apply({ to: copy }), /EEXIST/);
+});
+
+test('offline operations reject invalid final order, stranded results, stale writes and conflicting edits', t => {
+  const { path, bytes } = fixture(t);
+  const session = open(path);
+  assert.throws(() => session.operations([{ fold: 'call.c0', note: 'n' }, { id: 'result', replacement: 'trimmed' }]), /Operation 2 .*result.*operation 1.*call\.c0/);
+  assert.throws(() => session.operations([{ id: 'question', replacement: null }]).check(), /start with/);
+  assert.throws(() => session.operations([{ id: 'call', replacement: 'no call' }]).check(), /lose its call|no call/);
+  assert.doesNotThrow(() => session.operations([{ id: 'call', replacement: 'no call' }, { id: 'result', replacement: null }]).check());
+  const change = session.operations([{ id: 'final', replacement: 'short' }]);
+  assert.deepEqual(readFileSync(path), bytes);
+  appendFileSync(path, '\\n');
+  assert.throws(() => change.apply(), /changed since/);
+  assert(!existsSync(path + '.backup-0'));
+});
+
+test('range recovery survives reloading and restoring the summary carrier alone', t => {
+  const { path } = fixture(t);
+  const change = open(path).operations([{ foldRange: { from: 'tick', to: 'followup', note: 'fit only', summary: 'bottom line' } }]);
+  const record = change.entries.find(entry => entry.type === 'custom');
+  assert.deepEqual(record.data.members, ['tick', 'answer', 'followup']);
+  assert.equal(record.data.note, 'fit only');
+  assert.equal(change.context.item('tick').text, 'bottom line');
+  assert(!JSON.stringify(change.context.messages).includes('fit only'));
+  change.apply();
+  const partial = open(path).operations([{ restore: 'tick' }, { id: 'tick', replacement: 'shorter' }]);
+  assert.equal(partial.context.item('tick').text, 'shorter');
+  assert.equal(partial.entries.filter(e => e.targetId === 'tick').length, 1);
+  assert(!partial.context.byId.has('answer'));
+  partial.apply();
+  const reopened = open(path);
+  const full = reopened.operations([{ restoreRange: record.id }]);
+  assert.deepEqual(full.context.between('tick', 'followup').ids, ['tick', 'answer', 'followup']);
+  assert.equal(full.context.item('tick').text, 'It is 10:00.');
+});
+
+test('a stopped session cannot revive a hidden call with no result', t => {
+  const entries = chain([
+    ['ask', { type: 'message', message: user('start') }],
+    ['missing', { type: 'message', message: ENTRIES[3].message }],
+    ['hidden', { type: 'context_edit', targetId: 'missing', replacement: null }],
+    ['next', { type: 'message', message: user('next') }],
+    ['done', { type: 'message', message: assistant([{ type: 'text', text: 'done' }]) }],
+  ]);
+  const { path, bytes } = fixture(t, { entries });
+  const session = open(path);
+  session.check();
+  assert.throws(() => session.operations([{ restore: 'missing' }]).apply(), /missing\.c0 would lose its result/);
+  assert.deepEqual(readFileSync(path), bytes);
+  assert(!existsSync(path + '.backup-0'));
+});
+
+test('an operation snapshots arguments and refuses values that would change in JSON', t => {
+  const { path, bytes } = fixture(t);
+  const session = open(path);
+  const parameters = { command: 'old' };
+  const operation = { id: 'call.c0', replacement: { arguments: parameters } };
+  const change = session.operations([operation]).check();
+  parameters.command = 'new';
+  assert.equal(change.context.item('call').content[1].arguments.command, 'old');
+  parameters.command = NaN;
+  assert.throws(() => session.operations([operation]), /JSON/);
+  assert.deepEqual(readFileSync(path), bytes);
+});
+
+test('operations do not write an empty batch and validate only messages Pi actually replays', t => {
+  const entries = ENTRIES.map(e => e.id === 'call' ? { ...e, message: { ...e.message, stopReason: 'aborted' } } :
+    e.id === 'result' ? { ...e, message: user('retry') } : e);
+  const { path } = fixture(t, { entries });
+  const session = open(path);
+  assert.throws(() => session.operations([{ restore: 'question' }]).apply(), /Nothing to apply/);
+  assert(!existsSync(path + '.backup-0'));
+  assert.doesNotThrow(() => session.operations([{ id: 'question', replacement: null }]).check());
+});
+
+test('hidden Bash is not the first user and a visible notice cannot interrupt a tool exchange', t => {
+  const entries = ENTRIES.map(e => e.id === 'system' ? { ...e, message: { ...ENTRIES[5].message, excludeFromContext: true } } : e);
+  const { path } = fixture(t, { entries });
+  assert.throws(() => open(path).operations([{ id: 'question', replacement: null }]).check(), /start with/);
+  const interrupted = chain([ENTRIES[2], ENTRIES[3], ENTRIES[6], ENTRIES[4], ENTRIES[7], { id: 'hide', type: 'context_edit', targetId: 'tick', replacement: null }]
+    .map(({ id, parentId, ...entry }) => [id, entry]));
+  writeFileSync(path, [header('test'), ...interrupted].map(e => JSON.stringify(e)).join('\n') + '\n');
+  assert.throws(() => open(path).operations([{ restore: 'tick' }]).check(), /lose its call/);
+});
+
+test('offline operations reject an intervening system entry between assistant messages', t => {
+  const entries = ENTRIES.map(e => e.id === 'followup' ? { ...e, message: { role: 'system', content: 'update', timestamp: at } } : e);
+  const { path } = fixture(t, { entries });
+  assert.throws(() => open(path).operations([{ id: 'answer', replacement: 'x' }]).check(), /system entry followup/);
+});
+
 test('apply refuses a session that changed after it was opened, before writing anything', t => {
   const { path } = fixture(t);
   const session = open(path);
